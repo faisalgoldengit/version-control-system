@@ -5,175 +5,95 @@
 #ifndef CODING_WINTERARC_HEAP_H
 #define CODING_WINTERARC_HEAP_H
 
-#include "Tree.h"
+#include <iostream>
+#include <string>
+#include <vector>
 #include "HashMap.h"
-
 using namespace std;
-class recent_files {
+
+// Max-heap of files ordered by score. Files with equal scores are ordered by
+// creation, oldest first. pos stores where each file sits in the heap, so
+// a file's score can be increased in O(log n).
+class FileHeap {
 private:
-    HashTable <time_t> files;
-    HashTable <int> idx;
-    vector <string> heap;
-    int j = 0;
+    struct Entry {
+        string name;
+        int score;
+        int order; // 0 for the first file created, 1 for the second, ...
+    };
+    vector <Entry> heap;
+    HashTable <int> pos;
+
+    // The only place where two files are compared
+    static bool higher(const Entry &a, const Entry &b) {
+        if (a.score != b.score) return a.score > b.score;
+        return a.order < b.order;
+    }
+    void swap_entries(const int a, const int b) {
+        swap(heap[a], heap[b]);
+        pos[heap[a].name] = a;
+        pos[heap[b].name] = b;
+    }
+    void sift_up(int k) {
+        while (k > 0 and higher(heap[k], heap[(k-1)/2])) {
+            swap_entries(k, (k-1)/2);
+            k = (k-1)/2;
+        }
+    }
+    void sift_down(int k) {
+        while (true) {
+            int best = k;
+            for (int child = 2*k+1; child <= 2*k+2; child++) {
+                if (child < size() and higher(heap[child], heap[best])) best = child;
+            }
+            if (best == k) return;
+            swap_entries(k, best);
+            k = best;
+        }
+    }
+    void add(const Entry &e) {
+        heap.push_back(e);
+        pos[e.name] = size()-1;
+        sift_up(size()-1);
+    }
+    Entry pop() {
+        swap_entries(0, size()-1);
+        Entry top = heap.back();
+        heap.pop_back();
+        sift_down(0);
+        return top;
+    }
 public:
-    recent_files() = default;
-    void push(string &name, const time_t &lmt) {
-        files[name] = lmt;
-        heap.emplace_back(name);
-        int k = j++;
-        while (files[heap[k]] > files[heap[(k-1)/2]] and k != 0) {
-            idx[heap[(k-1)/2]] = k;
-            swap(heap[k], heap[(k-1)/2]);
-            k = (k-1)/2;
-        }
-        idx[name] = k;
+    int size() const {
+        return heap.size();
     }
-    void inc(const string &name, const time_t &lmt) {
-        files[name] = lmt;
-        int k = idx[name];
-        while (files[heap[k]] > files[heap[(k-1)/2]] and k != 0) {
-            idx[heap[(k-1)/2]] = k;
-            swap(heap[k], heap[(k-1)/2]);
-            k = (k-1)/2;
-        }
-        idx[name] = k;
+    void push(const string &name, const int score) {
+        add({name, score, size()});
     }
-    void display(int num) {
-        if (num > j) {
+    // The new score must not be smaller than the old one
+    void increase(const string &name, const int score) {
+        int k = pos[name];
+        heap[k].score = score;
+        sift_up(k);
+    }
+    // Pops the top num files, then puts them back: O(num * log n)
+    vector <string> top(const int num) {
+        vector <Entry> popped;
+        for (int i = 0; i < num; i++) popped.push_back(pop());
+        vector <string> names;
+        for (const auto &e : popped) {
+            names.push_back(e.name);
+            add(e);
+        }
+        return names;
+    }
+    void display(const int num) {
+        if (num > size()) {
             cout << "Total number of files is less than " << num << endl;
             return;
         }
-        int m = num;
-        while (m--) {
-            cout << heap[0] << endl;
-            swap(heap[0], heap[--j]);
-            int k = 0;
-            while ((2*k+2<j and files[heap[2*k+2]]>files[heap[k]] or (2*k+1<j and files[heap[2*k+1]]>files[heap[k]]))) {
-                if (2*k+2<j and files[heap[2*k+2]]>files[heap[2*k+1]]) {
-                    idx[heap[2*k+2]] = k;
-                    swap(heap[k], heap[2*k+2]);
-                    k = 2*k+2;
-                }
-                else {
-                    idx[heap[2*k+1]] = k;
-                    swap(heap[k], heap[2*k+1]);
-                    k = 2*k+1;
-                }
-            }
-            idx[heap[k]] = k;
-        }
-        while (num--) {
-            int k = j++;
-            while (files[heap[k]] > files[heap[(k-1)/2]] and k != 0) {
-                idx[heap[(k-1)/2]] = k;
-                swap(heap[k], heap[(k-1)/2]);
-                k = (k-1)/2;
-            }
-            idx[heap[k]] = k;
-        }
+        for (const string &name : top(num)) cout << name << endl;
     }
 };
-class biggest_trees {
-private:
-    HashTable <int> files;
-    HashTable <time_t> created;
-    HashTable <int> idx;
-    vector <string> heap;
-    int j = 0;
-public:
-    biggest_trees() = default;
-    void push(string &name, const time_t &ct) {
-        files[name] = 1;
-        created[name] = ct;
-        heap.emplace_back(name);
-        int k = j++;
-        while (files[heap[k]] > files[heap[(k-1)/2]] and k != 0) {
-            idx[heap[(k-1)/2]] = k;
-            swap(heap[k], heap[(k-1)/2]);
-            k = (k-1)/2;
-        }
-        while (files[heap[k]] == files[heap[(k-1)/2]] and k != 0) {
-            if (created[heap[k]] < created[heap[(k-1)/2]]) {
-                idx[heap[(k-1)/2]] = k;
-                swap(heap[k], heap[(k-1)/2]);
-                k = (k-1)/2;
-            }
-            else break;
-        }
-        idx[name] = k;
-    }
-    void inc(const string &name) {
-        files[name]++;
-        int k = idx[name];
-        while (files[heap[k]] > files[heap[(k-1)/2]] and k != 0) {
-            idx[heap[(k-1)/2]] = k;
-            swap(heap[k], heap[(k-1)/2]);
-            k = (k-1)/2;
-        }
-        while (files[heap[k]] == files[heap[(k-1)/2]] and k != 0) {
-            if (created[heap[k]] < created[heap[(k-1)/2]]) {
-                idx[heap[(k-1)/2]] = k;
-                swap(heap[k], heap[(k-1)/2]);
-                k = (k-1)/2;
-            }
-            else break;
-        }
-        idx[name] = k;
-    }
-    void display(int num) {
-        if (num > j) {
-            cout << "Total number of files is less than " << num << endl;
-            return;
-        }
-        int m = num;
-        while (m--) {
-            cout << heap[0] << endl;
-            swap(heap[0], heap[--j]);
-            int k = 0;
-            while ((2*k+2<j and files[heap[2*k+2]]>files[heap[k]] or (2*k+1<j and files[heap[2*k+1]]>files[heap[k]]))) {
-                if (2*k+2<j and files[heap[2*k+2]]>files[heap[2*k+1]]) {
-                    idx[heap[2*k+2]] = k;
-                    swap(heap[k], heap[2*k+2]);
-                    k = 2*k+2;
-                }
-                else {
-                    idx[heap[2*k+1]] = k;
-                    swap(heap[k], heap[2*k+1]);
-                    k = 2*k+1;
-                }
-            }
-            idx[heap[k]] = k;
-            while ((2*k+2<j and files[heap[2*k+2]]==files[heap[k]] or (2*k+1<j and files[heap[2*k+1]]==files[heap[k]]))) {
-                if (2*k+2<j and files[heap[2*k+2]]==files[heap[2*k+1]] and created[heap[2*k+2]] > created[heap[2*k+1]] and created[heap[2*k+2]] > created[heap[k]]) {
-                    idx[heap[2*k+2]] = k;
-                    swap(heap[k], heap[2*k+2]);
-                    k = 2*k+2;
-                }
-                else if (created[heap[2*k+1]] > created[heap[k]]) {
-                    idx[heap[2*k+1]] = k;
-                    swap(heap[k], heap[2*k+1]);
-                    k = 2*k+1;
-                }
-                else break;
-            }
-        }
-        while (num--) {
-            int k = j++;
-            while (files[heap[k]] > files[heap[(k-1)/2]] and k != 0) {
-                idx[heap[(k-1)/2]] = k;
-                swap(heap[k], heap[(k-1)/2]);
-                k = (k-1)/2;
-            }
-            while (files[heap[k]] == files[heap[(k-1)/2]] and k != 0) {
-                if (created[heap[k]] < created[heap[(k-1)/2]]) {
-                    idx[heap[(k-1)/2]] = k;
-                    swap(heap[k], heap[(k-1)/2]);
-                    k = (k-1)/2;
-                }
-                else break;
-            }
-            idx[heap[k]] = k;
-        }
-    }
-};
+
 #endif //CODING_WINTERARC_HEAP_H

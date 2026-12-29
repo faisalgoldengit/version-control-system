@@ -5,68 +5,66 @@
 #ifndef CODING_WINTERARC_FILE_H
 #define CODING_WINTERARC_FILE_H
 
+#include <memory>
 #include "Tree.h"
-#include "HashMap.h"
-#include "Heap.h"
 
 class File {
     private:
-    string filename;
-    TreeNode* av;
-    int v = 0;
-    HashMap <TreeNode*> hm;
-    time_t last_modified_time = 0;
+    // versions[i] is the version with ID i. IDs are 0,1,2,... so a plain array
+    // gives O(1) lookup. unique_ptr frees the nodes when the file is destroyed.
+    vector <unique_ptr<TreeNode>> versions;
+    TreeNode* av = nullptr; // active version
+
+    void add_version(TreeNode* parent, const string &c) {
+        versions.push_back(make_unique<TreeNode>(parent, c, no_of_vers()));
+        av = versions.back().get();
+    }
     public:
-    File() = default;
-    void create(const string &fn) { // Create
-        filename = fn;
-        av = new TreeNode(nullptr,"",v++);
-        hm.push(av);
-        last_modified_time = time(nullptr);
-        av->snapshot(av,"");
+    void create() { // Root version is an empty snapshot
+        add_version(nullptr, "");
+        av->snapshot("");
     }
-    void insert_modify(const string &c) {
-        int k = v;
-        av->insert(av,c,v);
-        last_modified_time = time(nullptr);
-        if (k != v) hm.push(av);
+    // Snapshots can't be changed, so editing one creates a child version
+    void update(const string &c) {
+        if (av->is_snapshot()) add_version(av, c);
+        else av->set_content(c);
     }
-    void update_modify(const string &c) {
-        int k = v;
-        av->update(av,c,v);
-        last_modified_time = time(nullptr);
-        if (k != v) hm.push(av);
+    void insert(const string &c) {
+        update(av->get_content() + c);
     }
-    void snapshot_modify(const string &m) const {
-        av->snapshot(av,m);
-    }
-    void rollback(const int vi) {
-        if (vi == -1) {
-            if (av->get_parent() == nullptr) cout << "Cannot rollback from root version" << endl;
-            else {
-                av = av->get_parent();
-                cout << "Rolled back successfully" << endl;
-            }
-        }
+    void snapshot(const string &m) {
+        if (av->is_snapshot()) cout << "Active version is already a snapshot" << endl;
         else {
-            av = hm.ptr(vi);
+            av->snapshot(m);
+            cout << "Snapshot successful" << endl;
+        }
+    }
+    void rollback_to_parent() {
+        if (av->get_parent() == nullptr) cout << "Cannot rollback from root version" << endl;
+        else {
+            av = av->get_parent();
             cout << "Rolled back successfully" << endl;
         }
     }
-    void history_modify() const {
-        av->history(av);
+    void rollback(const int vi) {
+        if (vi < 0 or vi >= no_of_vers()) cout << "Version " << vi << " does not exist" << endl;
+        else {
+            av = versions[vi].get();
+            cout << "Rolled back successfully" << endl;
+        }
+    }
+    void history() const {
+        av->history();
     }
     string read() const {
         return av->get_content();
     }
-    TreeNode* get_av() const {
-        return av;
-    }
-    time_t lmt() const {
-        return last_modified_time;
+    int active_version() const {
+        return av->get_version_id();
     }
     int no_of_vers() const {
-        return hm.size();
+        return versions.size();
     }
 };
+
 #endif //CODING_WINTERARC_FILE_H
