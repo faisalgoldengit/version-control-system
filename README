@@ -1,0 +1,25 @@
+All commands in my code are case insensitive i.e. "CREATE", "create" and "CrEaTe" are all valid commands.
+List of commands : Input Format
+1) Create command : Create <filename>
+2) Read command : Read <filename>
+3) Insert command : Insert <filename> <content>
+4) Update command : Update <filename> <content>
+5) Snapshot command : Snapshot <filename> <message>
+6) Rollback command : Rollback <filename> [versionID]
+7) History command : History <filename>
+8) Recent_Files command : Recent_Files [num]
+9) Biggest_Trees command : Biggest_Trees [num]
+10) Exit Command : Exit
+
+Sample Input:
+CREATE F1 // Creates a file named F1, which has a root version 0 that is already a snapshot with empty content and message
+UPDATE F1 N C // Creates a new active version with ID 1 of F1 and sets its content as "F C"
+SNAPSHOT F1 M // Snapshots the current version of F1 and sets its message as M
+RECENT_FILES 1 // Returns F1 since it is the most recently edited file
+EXIT // Terminates the code immediately
+
+Note:
+Filename should consist of only a single string containing no whitespaces.
+The command word and the data (if any) following it should be separated by a single whitespace.
+Content and message can be anything.
+If no specific version ID is provided, rollback version rolls back to the parent of the active version.
